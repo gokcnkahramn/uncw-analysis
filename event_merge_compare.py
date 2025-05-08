@@ -114,21 +114,39 @@ def load_all_json_events(json_folder):
 json_folder = './docs/json'
 df_json = load_all_json_events(json_folder)
 
+# --- Takım başına maç sayısı hesaplama fonksiyonu ---
+def get_team_match_counts_from_filenames(json_folder):
+    team_match_counts = {}
+    for fname in os.listdir(json_folder):
+        if fname.endswith('.json'):
+            # Dosya adında " vs " ile iki takımı ayır
+            match = re.search(r'(.+?) vs (.+?) SciSportsEvents', fname)
+            if match:
+                team1 = match.group(1).strip()
+                team2 = match.group(2).strip()
+                for team in [team1, team2]:
+                    team_match_counts[team] = team_match_counts.get(team, 0) + 1
+    return team_match_counts
+
+team_match_counts = get_team_match_counts_from_filenames(json_folder)
+
 # 3. Takım bazında pivotlar
 if not df_xml.empty:
     team_events_xml = df_xml.pivot_table(index='teamName', columns='eventType', values='ID', aggfunc='count', fill_value=0)
-    # UNCW satırlarını 8'e böl
-    if 'University of North Carolina Wilmington' in team_events_xml.index:
-        team_events_xml.loc['University of North Carolina Wilmington'] = team_events_xml.loc['University of North Carolina Wilmington'] / 8
+    # Her takım satırını kendi maç sayısına böl
+    for team in team_events_xml.index:
+        if team in team_match_counts and team_match_counts[team] > 0:
+            team_events_xml.loc[team] = team_events_xml.loc[team] / team_match_counts[team]
     team_events_xml.to_csv('team_events_xml.csv')
 else:
     team_events_xml = pd.DataFrame()
 
 if not df_json.empty:
     team_events_json = df_json.pivot_table(index='teamName', columns='baseTypeName', values='eventId', aggfunc='count', fill_value=0)
-    # UNCW satırlarını 8'e böl
-    if 'University of North Carolina Wilmington' in team_events_json.index:
-        team_events_json.loc['University of North Carolina Wilmington'] = team_events_json.loc['University of North Carolina Wilmington'] / 8
+    # Her takım satırını kendi maç sayısına böl
+    for team in team_events_json.index:
+        if team in team_match_counts and team_match_counts[team] > 0:
+            team_events_json.loc[team] = team_events_json.loc[team] / team_match_counts[team]
     team_events_json.to_csv('team_events_json.csv')
 else:
     team_events_json = pd.DataFrame()
@@ -137,12 +155,13 @@ else:
 if not df_xml.empty:
     player_events_xml = df_xml.pivot_table(index='label_text', columns='code', values='ID', aggfunc='count', fill_value=0)
     player_events_xml = player_events_xml.astype(float)   # dtype uyumsuzluğu çözümü
-    # UNCW oyuncuları için 8'e böl
+    # Oyuncunun takımını bulup, takımın maç sayısına böl
     if 'teamName' in df_xml.columns:
-        uncw_players = df_xml[df_xml['teamName'] == 'University of North Carolina Wilmington']['label_text'].unique()
-        for player in uncw_players:
-            if player in player_events_xml.index:
-                player_events_xml.loc[player] = player_events_xml.loc[player] / 8
+        player_team_map = df_xml.set_index('label_text')['teamName'].to_dict()
+        for player in player_events_xml.index:
+            team = player_team_map.get(player, None)
+            if team in team_match_counts and team_match_counts[team] > 0:
+                player_events_xml.loc[player] = player_events_xml.loc[player] / team_match_counts[team]
     player_events_xml.to_csv('player_events_xml.csv')
     clean_player_events_csv('player_events_xml.csv', 'player_events_xml_cleaned.csv')
 else:
@@ -150,12 +169,13 @@ else:
 
 if not df_json.empty:
     player_events_json = df_json.pivot_table(index='playerName', columns='baseTypeName', values='eventId', aggfunc='count', fill_value=0)
-    # UNCW oyuncuları için 8'e böl
+    # Oyuncunun takımını bulup, takımın maç sayısına böl
     if 'teamName' in df_json.columns:
-        uncw_players = df_json[df_json['teamName'] == 'University of North Carolina Wilmington']['playerName'].unique()
-        for player in uncw_players:
-            if player in player_events_json.index:
-                player_events_json.loc[player] = player_events_json.loc[player] / 8
+        player_team_map = df_json.set_index('playerName')['teamName'].to_dict()
+        for player in player_events_json.index:
+            team = player_team_map.get(player, None)
+            if team in team_match_counts and team_match_counts[team] > 0:
+                player_events_json.loc[player] = player_events_json.loc[player] / team_match_counts[team]
     player_events_json.reset_index(inplace=True)
     player_events_json['playerName'] = player_events_json['playerName'].apply(normalize_name)
     player_events_json.to_csv('player_events_json.csv', index=False)

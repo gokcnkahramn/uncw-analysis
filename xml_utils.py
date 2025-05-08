@@ -37,6 +37,10 @@ def parse_full_match_events(xml_dir="docs/xml"):
             print(f"Skipped file (parse error): {file} -> {e}")
 
     df = pd.DataFrame(all_events)
+    # Eksik anahtar sütunları ekle
+    for col in ["file", "start", "end", "id", "code", "label_group", "label_text"]:
+        if col not in df.columns:
+            df[col] = None
     df = df.sort_values(by=["file", "start"]).reset_index(drop=True)
 
     # Add readable minute:second columns
