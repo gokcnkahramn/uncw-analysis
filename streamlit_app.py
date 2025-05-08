@@ -8,6 +8,27 @@ import plotly.express as px
 from plotly.subplots import make_subplots
 import os
 
+# Basit şifre koruması
+
+def check_password():
+    def password_entered():
+        if st.session_state.get("password") == "N3&@MyXPRv+uQ3r^":  # <-- Şifrenizi buradan değiştirin
+            st.session_state["password_correct"] = True
+            del st.session_state["password"]
+        else:
+            st.session_state["password_correct"] = False
+
+    if "password_correct" not in st.session_state:
+        st.session_state["password_correct"] = False
+
+    if not st.session_state["password_correct"]:
+        st.text_input("Şifre:", type="password", on_change=password_entered, key="password")
+        if "password_correct" in st.session_state and not st.session_state["password_correct"]:
+            st.error("Yanlış şifre!")
+        st.stop()
+
+check_password()
+
 col1, col2 = st.columns([1, 4])
 with col1:
     st.image("logo.png", width=120)
