@@ -11,20 +11,17 @@ import os
 # Basit şifre koruması
 
 def check_password():
-    def password_entered():
-        if st.session_state.get("password") == "N3&@MyXPRv+uQ3r^":  # <-- Şifrenizi buradan değiştirin
-            st.session_state["password_correct"] = True
-            del st.session_state["password"]
-        else:
-            st.session_state["password_correct"] = False
-
     if "password_correct" not in st.session_state:
         st.session_state["password_correct"] = False
 
     if not st.session_state["password_correct"]:
-        st.text_input("Şifre:", type="password", on_change=password_entered, key="password")
-        if "password_correct" in st.session_state and not st.session_state["password_correct"]:
-            st.error("Yanlış şifre!")
+        password = st.text_input("Password:", type="password", key="password")
+        if st.button("Login"):
+            if password == "N3&@MyXPRv+uQ3r^":
+                st.session_state["password_correct"] = True
+                st.rerun()  # Tek tıklamada ana ekran
+            else:
+                st.error("Incorrect password!")
         st.stop()
 
 check_password()
@@ -124,14 +121,18 @@ with ideal11_tab:
                 # Seçili takımın değerlerini de ortalama tablosundan al
                 team_values = team_means.loc[selected_team_name]
                 diff = team_values - means_all
-                # Strengths: largest positive differences
-                strengths = diff.sort_values(ascending=False).head(3)
-                # Weaknesses: largest negative differences
-                weaknesses = diff.sort_values(ascending=True).head(3)
-                st.markdown("**Top 3 Strengths (relative to all teams):**")
+                # Filtre: 'Possession: not_applicable' ve değeri 0 olanlar gösterilmesin
+                filtered_diff = diff[(diff != 0) & (diff.index != 'Possession: not_applicable')]
+
+                # Strengths: largest positive differences (sadece pozitif ve 0 olmayanlar)
+                strengths = filtered_diff[filtered_diff > 0].sort_values(ascending=False).head(10)
+                # Weaknesses: largest negative differences (sadece negatif ve 0 olmayanlar)
+                weaknesses = filtered_diff[filtered_diff < 0].sort_values(ascending=True).head(10)
+
+                st.markdown("**Top Strengths (relative to all teams):**")
                 for feat, val in strengths.items():
                     st.markdown(f"- {feat}: +{val:.2f} vs avg")
-                st.markdown("**Top 3 Weaknesses (relative to all teams):**")
+                st.markdown("**Top Weaknesses (relative to all teams):**")
                 for feat, val in weaknesses.items():
                     st.markdown(f"- {feat}: {val:.2f} vs avg")
             else:
